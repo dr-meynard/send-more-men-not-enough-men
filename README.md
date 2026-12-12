@@ -17,3 +17,25 @@
    > **Updating from an older version after a game update?** Run **`uninstall_mod.bat`** first or delete any stale `resources\app.asar.bak` before installing.
 3. Launch via Steam! Press **`F10`** or **`Alt+S`** in battle to open the Spawn Menu.
 4. Run **`uninstall_mod.bat`** anytime to restore vanilla.
+
+
+---
+
+## Support Development
+
+All mods are completely free. If you enjoy the overhaul and want to leave a tip, you can support the project via Boosty (or scan the QR code):
+
+<table>
+  <tr>
+    <td>
+      <a href="https://boosty.to/altart/donate" target="_blank">
+        <img src="assets/boosty_banner.png" alt="Support the Mod on Boosty" width="620" />
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://boosty.to/altart/donate" target="_blank">
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=130x130&data=https://boosty.to/altart/donate&color=D4AF37&bgcolor=141414" alt="Boosty QR Code" />
+      </a>
+    </td>
+  </tr>
+</table>
