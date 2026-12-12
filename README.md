@@ -13,6 +13,7 @@
 
 ## 1-Click Install
 1. Close **SEND MORE MEN**.
-2. Extract **`smm-not-enough-men-v1.0.zip`** and run **`install_mod.bat`** (auto-detects Steam and backs up `app.asar.bak`).
+2. Download **`Source code (zip)`** from the [**Latest Release**](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest) (currently **`v1.0.2`**), extract it, and run **`install_mod.bat`** (auto-detects Steam and backs up `app.asar.bak`).
+   > **Updating from an older version after a game update?** Run **`uninstall_mod.bat`** first or delete any stale `resources\app.asar.bak` before installing.
 3. Launch via Steam! Press **`F10`** or **`Alt+S`** in battle to open the Spawn Menu.
 4. Run **`uninstall_mod.bat`** anytime to restore vanilla.
