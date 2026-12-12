@@ -1,0 +1,12 @@
+{
+  "name": "NOT ENOUGH MEN! Mod Loader",
+  "version": "1.0.0",
+  "mods": [
+    {
+      "id": "spawn-menu",
+      "name": "NOT ENOUGH MEN! (Spawn Menu + No Limit)",
+      "entry": "./spawn-menu/index.js",
+      "enabled": true
+    }
+  ]
+}
