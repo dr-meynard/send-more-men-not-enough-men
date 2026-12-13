@@ -10,7 +10,6 @@
 * **Spawn Directly Under Cursor:** Enable `PLACE: ON` (default) and left-click anywhere on the battlefield to spawn squads right where you point.
 * **All Armies & Units:** Pick any side (auto-switches to that side's army first), filter any unit in the game, choose count (`1 / 5 / 10 / 25 / 50 / 100`), formation (`LINE / COL / SQ / SCT`), or hit `RALLY & HEAL SIDE`.
 * **Fallback Spawn at Camera (`B`):** Spawn right at the center of the camera anytime.
-* **Update-Safe Installer (`v1.0.6+`):** Uses structural symbol auto-detection in `patch_asar.ps1` so it keeps working across *SEND MORE MEN* updates.
 
 ---
 
@@ -19,13 +18,13 @@
 > **Important:** Close **SEND MORE MEN** before installing or uninstalling.
 
 ### Option 1 — Easiest (1-Click Auto-Installer)
-1. Download **`SMM-NotEnoughMen-AutoInstall.bat`** from the [**Latest Release (`v1.0.6`)**](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest).
+1. Download **`SMM-NotEnoughMen-AutoInstall.bat`** from the [GitHub](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest/download/SMM-NotEnoughMen-AutoInstall.bat).
 2. Save it anywhere (for example, your **Desktop** or **Downloads** folder) and **double-click it**.
 3. It automatically downloads the latest release, finds your Steam `SEND MORE MEN` folder, backs up `app.asar.bak`, and installs the mod.
 4. Launch **SEND MORE MEN** from Steam!
 
 ### Option 2 — Manual Install (ZIP)
-1. Download **`Source code (zip)`** from the [**Latest Release (`v1.0.6`)**](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest).
+1. Download **`Source code (zip)`** from the [**Latest Release**](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest).
 2. **Extract the ZIP anywhere outside the game folder** (e.g., Desktop or Downloads — *you do NOT need to unpack it into the Steam folder*).
 3. Open the extracted folder and double-click **`install_mod.bat`**.
    * It automatically detects your Steam `SEND MORE MEN` installation, backs up the original `resources\app.asar.bak`, patches `app.asar`, and copies the `mods\` folder into the game directory.
@@ -39,6 +38,6 @@
 * **`B`** — Spawn selected squad at camera center
 
 ## Updating & Uninstalling
-* **Updating after a game update:** Close the game and run **`install_mod.bat`** (or **`SMM-NotEnoughMen-AutoInstall.bat`**) again — `v1.0.6+` automatically detects game symbols and refreshes stale `app.asar.bak` backups.
+* **Updating:** Close the game and rerun the auto-installer to download and install the latest published release.
 * **Uninstall / Restore Vanilla:** Run **`uninstall_mod.bat`** (or in Steam: *Properties → Installed Files → Verify integrity of game files*).
-* **Old error `Could not locate jit finally block`?** That happened on `v1.0.5` and older — download **`v1.0.6`** or newer from the [**Latest Release**](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest).
+* **Compatibility error after a game update:** Rerun the auto-installer. If the error persists, report it with the game build and installer output.
