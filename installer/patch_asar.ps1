@@ -142,83 +142,76 @@ function Patch-MainJs {
   return $Text
 }
 
+function Find-NearSym {
+  param([string]$Text, [string]$Anchor, [int]$Pre, [int]$Post, [string]$Pattern, [string]$Label)
+  $pos = 0
+  while ($true) {
+    $idx = $Text.IndexOf($Anchor, $pos)
+    if ($idx -lt 0) { break }
+    $s = [Math]::Max(0, $idx - $Pre)
+    $l = [Math]::Min($Pre + $Anchor.Length + $Post, $Text.Length - $s)
+    $m = [regex]::Match($Text.Substring($s, $l), $Pattern)
+    if ($m.Success) { return $m }
+    $pos = $idx + $Anchor.Length
+  }
+  throw "Could not locate $Label in app/index.html"
+}
+
 function Patch-IndexHtml {
   param([string]$Text)
-  $jitTarget = "}finally{ga(),wLe.on&&("
-  $jitRepl = "}finally{window.__smmOnStep&&window.__smmOnStep(e);ga(),wLe.on&&("
-  $latest = $Text.Contains('window.__dbg.knobs={grade:HS,lod:gbe,grass:e=>vbe=e,fit:e5};')
-  if ($latest) {
-    $jitTarget = '}finally{ga(),mke.on&&('
-    $jitRepl = '}finally{window.__smmOnStep&&window.__smmOnStep(e);ga(),mke.on&&('
-  }
-  if (-not $Text.Contains($jitTarget)) { throw "Could not locate jit finally block in app/index.html" }
-  $Text = $Text.Replace($jitTarget, $jitRepl)
+  # 1. jit finally step hook (auto-detects symbol across updates)
+  $mJit = Find-NearSym $Text '.on&&(' 35 10 '(\}finally\{)([A-Za-z0-9_$]+\(\),[A-Za-z0-9_$]+\.on&&\()' 'jit finally block'
+  $jitOld = $mJit.Value
+  $jitNew = $mJit.Groups[1].Value + 'window.__smmOnStep&&window.__smmOnStep(e);' + $mJit.Groups[2].Value
+  $Text = $Text.Replace($jitOld, $jitNew)
 
-  $endTarget = "window.__dbg.knobs={grade:mS,lod:PDe,grass:e=>ebe=e,fit:v3};"
-  if ($latest) { $endTarget = 'window.__dbg.knobs={grade:HS,lod:gbe,grass:e=>vbe=e,fit:e5};' }
-  if (-not $Text.Contains($endTarget)) { throw "Could not locate window.__dbg.knobs in app/index.html" }
-  $bridge = "window.__dbg.knobs={grade:mS,lod:PDe,grass:e=>ebe=e,fit:v3};" +
+  # 2. window.__dbg.knobs anchor + auto-detected window.__smmMod bridge
+  $mKnobs = Find-NearSym $Text 'window.__dbg.knobs={grade:' 0 80 '(window\.__dbg\.knobs=\{grade:[^}]+\};)' 'window.__dbg.knobs'
+  $endTarget = $mKnobs.Groups[1].Value
+
+  $mBb  = Find-NearSym $Text '=function(){const e=this.hFall' 60 30 'const [A-Za-z0-9_$]+=([A-Za-z0-9_$]+)\.prototype\.draw;\1\.prototype\.draw=function\(\)\{const e=this\.hFall' 'unit class (Bb)'
+  $mWt  = Find-NearSym $Text 'get armies(){return ' 0 25 'get armies\(\)\{return ([A-Za-z0-9_$]+)\}' 'armies dict (wt)'
+  $mSb  = Find-NearSym $Text 'get units(){return ' 0 25 'get units\(\)\{return ([A-Za-z0-9_$]+)\}' 'units array (Sb)'
+  $mUb  = Find-NearSym $Text 'get army(){return ' 0 25 'get army\(\)\{return ([A-Za-z0-9_$]+)\}' 'sides array (ub)'
+  $mBx  = Find-NearSym $Text 'get battle(){return ' 0 25 'get battle\(\)\{return ([A-Za-z0-9_$]+)\}' 'battle state (bX)'
+  $mShe = Find-NearSym $Text '={side:-1,sides:[]' 25 10 'const ([A-Za-z0-9_$]+)=\{side:-1,sides:\[\]' 'command state (She)'
+  $mMd  = Find-NearSym $Text 'e.y=Math.max(e.y,' 0 30 'e\.y=Math\.max\(e\.y,([A-Za-z0-9_$]+)\(e\.x,e\.z\)\)' 'terrain height (md)'
+  $mEd  = Find-NearSym $Text '=112,' 20 20 '([A-Za-z0-9_$]+)=112,([A-Za-z0-9_$]+)=70;' 'map bounds (Ed/cd)'
+
+  $sBb  = $mBb.Groups[1].Value
+  $sWt  = $mWt.Groups[1].Value
+  $sSb  = $mSb.Groups[1].Value
+  $sUb  = $mUb.Groups[1].Value
+  $sBx  = $mBx.Groups[1].Value
+  $sShe = $mShe.Groups[1].Value
+  $sMd  = $mMd.Groups[1].Value
+  $sEd  = $mEd.Groups[1].Value
+  $sCd  = $mEd.Groups[2].Value
+
+  $bridge = $endTarget +
     "window.__smmMod={" +
-    "get Bb(){return Bb},get wt(){return wt},get Pt(){return Pt},get Gt(){return Gt},get Jt(){return Jt}," +
-    "get ub(){return ub},get Sb(){return Sb},get bX(){return bX},get qX(){return qX},get She(){return She}," +
-    "get Uc(){return Uc},get Kb(){return Kb},get Ba(){return Ba},get Mbe(){return Mbe}," +
-    "get wbe(){return wbe},get ybe(){return ybe},get Gbe(){return Gbe},get QRe(){return QRe}," +
-    "get M3(){return M3},get D3(){return D3},get ML(){return ML},get BL(){return BL}," +
-    "get sx(){return sx},get tx(){return tx},get eS(){return eS},get rS(){return rS},get MO(){return MO}," +
-    "get tS(){return tS},get sS(){return sS},get sL(){return sL},get SL(){return SL}," +
-    "get jn(){return jn},get Jn(){return Jn},get Ra(){return Ra},get qn(){return qn}," +
-    "get md(){return md},get Hb(){return Hb},get rk(){return rk},get dk(){return dk}," +
-    "get sv(){return sv},get wv(){return wv},get yv(){return yv},get Bv(){return Bv}," +
-    "get yC(){return yC},get wC(){return wC},get fU(){return fU},get A_(){return A_}," +
-    "get CX(){return CX},get r_(){return r_},get xhe(){return xhe},get Fhe(){return Fhe}," +
-    "get lee(){return lee},get yhe(){return yhe},get phe(){return phe},get Vhe(){return Vhe}," +
-    "get Dx(){return Dx},get Sx(){return Sx},get Jx(){return Jx},get px(){return px}," +
-    "get I(){return I},get uhe(){return uhe},get vhe(){return vhe},get Whe(){return Whe}," +
-    "get zU(){return zU},get xC(){return xC},get aU(){return aU},get oU(){return oU}," +
-    "get YC(){return YC},get KC(){return KC},get jC(){return jC},get VC(){return VC}," +
-    "get Ibe(){return Ibe},get Np(){return Np},get mp(){return mp},get SQ(){return SQ}," +
-    "get uQ(){return uQ},get ka(){return ka},get Ed(){return Ed},get cd(){return cd}," +
-    "get Fn(){return Fn},get Wn(){return Wn},get mc(){return mc}" +
+    "get Bb(){return $sBb},get wt(){return $sWt},get ub(){return $sUb},get Sb(){return $sSb}," +
+    "get bX(){return $sBx},get She(){return $sShe},get md(){return $sMd},get Ed(){return $sEd},get cd(){return $sCd}" +
     "};" +
     "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
-  if ($latest) {
-    $bridge = $endTarget + 'window.__smmMod={' +
-      'get Bb(){return Pb},get wt(){return wt},get Pt(){return Pt},get Gt(){return Gt},get Jt(){return Jt},' +
-      'get ub(){return Nb},get Sb(){return Ib},get bX(){return GX},get qX(){return s$},get She(){return xhe},' +
-      'get Uc(){return yc},get Kb(){return Zb},get Ba(){return Ba},get Mbe(){return dLe},get wbe(){return mLe},' +
-      'get ybe(){return NLe},get Gbe(){return HLe},get QRe(){return gSe},get M3(){return F3},get D3(){return W3},' +
-      'get ML(){return kL},get BL(){return PL},get sx(){return Rx},get tx(){return Ex},get eS(){return nS},' +
-      'get rS(){return ES},get MO(){return LO},get tS(){return aS},get sS(){return lS},get sL(){return EL},' +
-      'get SL(){return IL},get jn(){return jn},get Jn(){return Jn},get Ra(){return Ra},get qn(){return qn},' +
-      'get md(){return Hd},get Hb(){return Lb},get rk(){return rk},get dk(){return uk},get sv(){return Rv},' +
-      'get wv(){return wv},get yv(){return Yv},get Bv(){return Bv},get yC(){return VC},get wC(){return wC},' +
-      'get fU(){return UU},get A_(){return d_},get CX(){return vX},get r_(){return O_},get xhe(){return rde},' +
-      'get Fhe(){return Ede},get lee(){return fee},get yhe(){return ede},get phe(){return Fhe},get Vhe(){return dde},' +
-      'get Dx(){return xx},get Sx(){return Hx},get Jx(){return AP},get px(){return px},get I(){return I},' +
-      'get uhe(){return Phe},get vhe(){return hde},get Whe(){return cde},get zU(){return zU},get xC(){return xC},' +
-      'get aU(){return aU},get oU(){return oU},get YC(){return XC},get KC(){return $C},get jC(){return jC},' +
-      'get VC(){return VC},get Ibe(){return rLe},get Np(){return gp},get mp(){return Hp},get SQ(){return MQ},' +
-      'get uQ(){return DQ},get ka(){return ka},get Ed(){return dd},get cd(){return Td},get Fn(){return Fn},' +
-      'get Wn(){return Wn},get mc(){return mc}};' +
-      "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
-  }
   $Text = $Text.Replace($endTarget, $bridge)
 
-  # Fix vanilla Custom Battle bug where "off" (AI commands both sides) wasn't restored
+  # 3. Fix vanilla Custom Battle bug where "off" (AI commands both sides) wasn't restored
   $cmdTarget = 'if(["A","B","both"].includes(e))return e'
-  $cmdRepl = 'if(["A","B","both","off"].includes(e))return e'
   if ($Text.Contains($cmdTarget)) {
-    $Text = $Text.Replace($cmdTarget, $cmdRepl)
+    $Text = $Text.Replace($cmdTarget, 'if(["A","B","both","off"].includes(e))return e')
   }
-  # Lift vanilla 1,000-man army size cap to 10,000 per side
-  if ($latest) {
-    if ($Text.Contains("ZX=1e3")) {
-      $Text = $Text.Replace("ZX=1e3", "ZX=1e4")
+
+  # 4. Lift vanilla 1,000-man army size cap to 10,000 per side (auto-detected)
+  $capPos = $Text.IndexOf('new URLSearchParams(')
+  while ($capPos -ge 0) {
+    $capSlice = $Text.Substring($capPos, [Math]::Min(55, $Text.Length - $capPos))
+    $mCap = [regex]::Match($capSlice, '(new URLSearchParams\([A-Za-z0-9_$]+\),[A-Za-z0-9_$]+)=1e3')
+    if ($mCap.Success) {
+      $Text = $Text.Replace($mCap.Value, $mCap.Groups[1].Value + '=1e4')
+      break
     }
-  } else {
-    if ($Text.Contains("GX=1e3")) {
-      $Text = $Text.Replace("GX=1e3", "GX=1e4")
-    }
+    $capPos = $Text.IndexOf('new URLSearchParams(', $capPos + 20)
   }
   return $Text
 }
