@@ -2,6 +2,11 @@
 // Perf and cleanup modules expose their settings through window.__smmPerfAPI and
 // window.__smmCleanupAPI; this module only draws the UI.
 
+function isZh() {
+  try { return String(document.documentElement.lang || '').toLowerCase().startsWith('zh'); } catch (_) { return true; }
+}
+function L(zh, en) { return isZh() ? zh : en; }
+
 function initMenu() {
   const style = document.createElement('style');
   style.id = 'smm-tb-style';
@@ -157,12 +162,12 @@ function initMenu() {
   let liveTimer = null;
 
   function headerHtml() {
-    const tabs = [['perf', '性能'], ['clean', '清理']]
+    const tabs = [['perf', L('性能', 'Perf')], ['clean', L('清理', 'Cleanup')]]
       .map(([k, l]) => `<button class="tb-btn ${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`)
       .join('');
     return `
       <div class="tb-hd">
-        <span>性能与清理</span>
+        <span>${L('性能与清理', 'Performance & Cleanup')}</span>
         <button class="tb-btn close" data-act="close">X</button>
       </div>
       <div class="tb-tabs">${tabs}</div>`;
@@ -204,7 +209,7 @@ function initMenu() {
   function renderPerf() {
     const api = window.__smmPerfAPI;
     if (!api) {
-      panel.innerHTML = headerHtml() + `<div class="tb-bd"><div class="tb-flat">性能模块未加载。</div></div>`;
+      panel.innerHTML = headerHtml() + `<div class="tb-bd"><div class="tb-flat">${L('性能模块未加载。', 'Perf module not loaded.')}</div></div>`;
       bindShell();
       return;
     }
@@ -228,23 +233,23 @@ function initMenu() {
           <div id="tb-perf-gpu" style="word-break:break-all;">${api.gpuInfo()}</div>
           <div id="tb-perf-live" style="margin-top:4px;">${api.perfInfo() || '—'}</div>
         </div>
-        <div class="tb-lbl">一键预设</div>
+        <div class="tb-lbl">${L('一键预设', 'Quick Presets')}</div>
         <div class="tb-row">${presets}</div>
-        <button class="tb-btn" data-act="reset">恢复游戏默认</button>
-        <div class="tb-hint">预设与细项点“应用并重载”后生效（会回到主菜单）</div>
+        <button class="tb-btn" data-act="reset">${L('恢复游戏默认', 'Reset to Game Defaults')}</button>
+        <div class="tb-hint">${L('预设与细项点“应用并重载”后生效（会回到主菜单）', 'Presets & options take effect after Apply & Reload (returns to the title screen)')}</div>
         <div class="tb-div"></div>
-        <div class="tb-lbl">细项</div>
+        <div class="tb-lbl">${L('细项', 'Options')}</div>
         ${rows}
         <div class="tb-kv">
-          <span>回放录制</span>
+          <span>${L('回放录制', 'Replay Recording')}</span>
           <select class="tb-sel" id="tb-replay">
-            <option value="off" ${!replayOn ? 'selected' : ''}>开</option>
-            <option value="on" ${replayOn ? 'selected' : ''}>关（省一点 CPU）</option>
+            <option value="off" ${!replayOn ? 'selected' : ''}>${L('开', 'On')}</option>
+            <option value="on" ${replayOn ? 'selected' : ''}>${L('关（省一点 CPU）', 'Off (saves some CPU)')}</option>
           </select>
         </div>
-        <button class="tb-btn" data-act="apply">应用并重载</button>
+        <button class="tb-btn" data-act="apply">${L('应用并重载', 'Apply & Reload')}</button>
         <div class="tb-msg">${perfMsg}</div>
-        <div class="tb-hint">画质/渲染比例/阴影/天气/景深/血腥均为游戏自带设置；单位贴图与战斗规则不变</div>
+        <div class="tb-hint">${L('画质/渲染比例/阴影/天气/景深/血腥均为游戏自带设置；单位贴图与战斗规则不变', 'Quality, render scale, shadows, weather, depth blur and gore are the game\'s own settings; unit sprites and battle rules are unchanged')}</div>
       </div>
     `;
     bindShell();
@@ -264,7 +269,7 @@ function initMenu() {
         api.setKey(api.REPLAY_KEY, v);
         window.__smmPerf = window.__smmPerf || {};
         window.__smmPerf.noreplay = v === 'on';
-        perfMsg = v === 'on' ? '回放录制：已关闭（立即生效）' : '回放录制：已开启（立即生效）';
+        perfMsg = v === 'on' ? L('回放录制：已关闭（立即生效）', 'Replay recording: OFF (applied immediately)') : L('回放录制：已开启（立即生效）', 'Replay recording: ON (applied immediately)');
         render();
       };
     }
@@ -306,7 +311,7 @@ function initMenu() {
       const el = panel.querySelector('#tb-cl-c-' + it.id);
       if (!el) continue;
       if (it.id === 'blood') {
-        el.textContent = c.blood === 'big' ? '大图' : (c.blood === 'one' ? '单缓冲' : '标准');
+        el.textContent = c.blood === 'big' ? L('大图', 'Big map') : (c.blood === 'one' ? L('单缓冲', 'Single buffer') : L('标准', 'Standard'));
       } else {
         el.textContent = String(c[it.id] != null ? c[it.id] : 0);
       }
@@ -316,7 +321,7 @@ function initMenu() {
   function renderClean() {
     const api = window.__smmCleanupAPI;
     if (!api) {
-      panel.innerHTML = headerHtml() + `<div class="tb-bd"><div class="tb-flat">清理模块未加载。</div></div>`;
+      panel.innerHTML = headerHtml() + `<div class="tb-bd"><div class="tb-flat">${L('清理模块未加载。', 'Cleanup module not loaded.')}</div></div>`;
       bindShell();
       return;
     }
@@ -328,30 +333,30 @@ function initMenu() {
         return `<div class="tb-kv" style="margin-top:2px;">
           <span>${it.label}</span>
           <span class="tb-ro" id="tb-cl-c-blood">—</span>
-          <button class="tb-btn" style="flex:none;width:78px" data-clear="blood">一键清除</button>
+          <button class="tb-btn" style="flex:none;width:78px" data-clear="blood">${L('一键清除', 'Clear All')}</button>
         </div>`;
       }
       return `<div class="tb-kv">
         <span>${it.label}</span>
         <span class="tb-ro" id="tb-cl-c-${it.id}">…</span>
         <input class="tb-num" type="number" min="0" max="9999" step="1" value="${Number(cfg[it.id]) || 0}" data-cid="${it.id}" title="秒（0 = 不自动消失）" />
-        <button class="tb-btn" style="flex:none;width:62px" data-clear="${it.id}">清除</button>
+        <button class="tb-btn" style="flex:none;width:62px" data-clear="${it.id}">${L('清除', 'Clear')}</button>
       </div>`;
     }).join('');
 
     panel.innerHTML = headerHtml() + `
       <div class="tb-bd">
         <div class="tb-flat">
-          自动消失时间（秒，<b>0 = 不自动</b>，改完立即生效，无需重载）。<br>
-          游戏会复活/召唤的尸体（僵尸、吸血鬼、死灵目标）始终保留，不影响玩法。
+          ${L('自动消失时间（秒，<b>0 = 不自动</b>，改完立即生效，无需重载）。<br>\n          游戏会复活/召唤的尸体（僵尸、吸血鬼、死灵目标）始终保留，不影响玩法。', 'Auto-remove time (seconds, <b>0 = off</b>; applied immediately, no reload).<br>\n          Corpses the game can revive/summon (zombies, vampires, necromancer targets) are always kept.')}
+
         </div>
         ${rows}
         <div class="tb-div"></div>
         <div class="tb-row">
-          <button class="tb-btn" data-act="clreset">关闭所有自动清理</button>
+          <button class="tb-btn" data-act="clreset">${L('关闭所有自动清理', 'Turn Off All Auto-Cleanup')}</button>
         </div>
         <div class="tb-msg" id="tb-cl-msg">${cleanMsg}</div>
-        <div class="tb-hint">“清除”立即移除地图上对应对象；“地面血迹”一键还原地表</div>
+        <div class="tb-hint">${L('“清除”立即移除地图上对应对象；“地面血迹”一键还原地表', 'Clear removes matching objects from the map now; Ground Blood resets the terrain')}</div>
       </div>
     `;
     bindShell();
@@ -367,7 +372,7 @@ function initMenu() {
         try { api.setCfg({ [id]: v }); } catch (_) {}
         const it = api.ITEMS.find(x => x.id === id);
         const label = it ? it.label : id;
-        cleanMsg = `已保存：${label} = ${v > 0 ? v + ' 秒' : '不自动'}`;
+        cleanMsg = L(`已保存：${label} = ${v > 0 ? v + ' 秒' : '不自动'}`, `Saved: ${label} = ${v > 0 ? v + ' s' : 'off'}`);
         const m = panel.querySelector('#tb-cl-msg');
         if (m) m.textContent = cleanMsg;
       };
@@ -380,8 +385,8 @@ function initMenu() {
         try { n = api.clear(id); } catch (_) {}
         const it = api.ITEMS.find(x => x.id === id);
         const label = it ? it.label : id;
-        if (id === 'blood') cleanMsg = n > 0 ? '已清除地面血迹' : '无法清除地面血迹（本图不支持还原）';
-        else cleanMsg = `已清除 ${n} 个${label}`;
+        if (id === 'blood') cleanMsg = n > 0 ? L('已清除地面血迹', 'Ground blood cleared') : L('无法清除地面血迹（本图不支持还原）', 'Cannot clear ground blood (not supported on this map)');
+        else cleanMsg = L(`已清除 ${n} 个${label}`, `Cleared ${n} × ${label}`);
         renderClean();
       };
     });
@@ -390,7 +395,7 @@ function initMenu() {
     if (resetBtn) {
       resetBtn.onclick = () => {
         try { api.resetCfg(); } catch (_) {}
-        cleanMsg = '已关闭所有自动清理';
+        cleanMsg = L('已关闭所有自动清理', 'All auto-cleanup turned off');
         renderClean();
       };
     }

@@ -1,11 +1,16 @@
 // Performance settings API for SEND MORE MEN.
-// The UI lives in the unified F10 menu (spawn-menu mod); this module only stores
+// The UI lives in the F9 performance & cleanup menu (toolbox mod); this module only stores
 // and applies settings. It never changes unit sprites or battle rules: every
 // option is either a "look only" visual setting the game itself ships, render
 // resolution/quality, the frame limiter, or the optional replay-recording skip
 // (engine patch). Settings are stored under the same localStorage keys the game
 // uses; presets/apply reload the page so the game re-reads them exactly as if
 // they were changed in Settings. The replay toggle applies immediately.
+
+function isZh() {
+  try { return String(document.documentElement.lang || '').toLowerCase().startsWith('zh'); } catch (_) { return true; }
+}
+function L(zh, en) { return isZh() ? zh : en; }
 
 function readKey(key, def) {
   try {
@@ -25,15 +30,15 @@ function clearKey(key) {
 }
 
 const SETTINGS = [
-  { key: 'lv-quality', label: '画质', def: 'auto', opts: [['auto', '自动'], ['0', 'HIGH'], ['1', 'MEDIUM'], ['2', 'LOW'], ['3', 'LOWEST']] },
-  { key: 'lv-rscale', label: '渲染比例', def: 'auto', opts: [['auto', '自动'], ['100', '100%'], ['75', '75%'], ['60', '60%'], ['50', '50%']] },
-  { key: 'smm-shadows', label: '阴影', def: 'on', opts: [['on', '开'], ['off', '关']] },
-  { key: 'smm-weather', label: '天气', def: 'on', opts: [['on', '开'], ['off', '关']] },
-  { key: 'smm-tilt', label: '深度模糊', def: 'medium', opts: [['off', '关'], ['low', '低'], ['medium', '中'], ['high', '高']] },
-  { key: 'smm-gore', label: '血腥', def: 'full', opts: [['full', '完整'], ['low', '少'], ['off', '关']] },
-  { key: 'smm-blood', label: '血迹颜色', def: 'normal', opts: [['normal', '默认'], ['off', '关']] },
-  { key: 'smm-vision', label: '视野标记', def: 'auto', opts: [['auto', '自动'], ['on', '开'], ['off', '关']] },
-  { key: 'smm-fpscap', label: '帧率上限', def: 'auto', opts: [['auto', '自动'], ['max', '无上限'], ['60', '60'], ['120', '120']] },
+  { key: 'lv-quality', label: L('画质', 'Quality'), def: 'auto', opts: [[ 'auto', L('自动', 'Auto')], ['0', 'HIGH'], ['1', 'MEDIUM'], ['2', 'LOW'], ['3', 'LOWEST']] },
+  { key: 'lv-rscale', label: L('渲染比例', 'Render Scale'), def: 'auto', opts: [[ 'auto', L('自动', 'Auto')], ['100', '100%'], ['75', '75%'], ['60', '60%'], ['50', '50%']] },
+  { key: 'smm-shadows', label: L('阴影', 'Shadows'), def: 'on', opts: [[ 'on', L('开', 'On')], ['off', L('关', 'Off')]] },
+  { key: 'smm-weather', label: L('天气', 'Weather'), def: 'on', opts: [[ 'on', L('开', 'On')], ['off', L('关', 'Off')]] },
+  { key: 'smm-tilt', label: L('深度模糊', 'Depth Blur'), def: 'medium', opts: [[ 'off', L('关', 'Off')], ['low', L('低', 'Low')], ['medium', L('中', 'Medium')], ['high', L('高', 'High')]] },
+  { key: 'smm-gore', label: L('血腥', 'Gore'), def: 'full', opts: [['full', L('完整', 'Full')], ['low', L('少', 'Low')], ['off', L('关', 'Off')]] },
+  { key: 'smm-blood', label: L('血迹颜色', 'Blood Color'), def: 'normal', opts: [['normal', L('默认', 'Normal')], ['off', L('关', 'Off')]] },
+  { key: 'smm-vision', label: L('视野标记', 'Vision Markers'), def: 'auto', opts: [[ 'auto', L('自动', 'Auto')], ['on', L('开', 'On')], ['off', L('关', 'Off')]] },
+  { key: 'smm-fpscap', label: L('帧率上限', 'Frame Cap'), def: 'auto', opts: [['auto', L('自动', 'Auto')], ['max', L('无上限', 'Unlimited')], ['60', '60'], ['120', '120']] },
 ];
 
 const REPLAY_KEY = 'smm-perf-noreplay';
@@ -42,8 +47,8 @@ const REPLAY_KEY = 'smm-perf-noreplay';
 // "极致性能" additionally locks a lower quality/render scale and stops replay recording.
 const PRESETS = {
   gentle: {
-    name: '温和优化',
-    hint: '只关掉光影/天气/景深/流血等纯外观项；单位、战斗规则不变',
+    name: L('温和优化', 'Light'),
+    hint: L('只关掉光影/天气/景深/流血等纯外观项；单位、战斗规则不变', 'Turns off look-only effects (shadows, weather, depth blur, gore level). Units and battle rules are unchanged.'),
     values: {
       'lv-quality': 'auto', 'lv-rscale': 'auto', 'smm-shadows': 'off', 'smm-weather': 'off',
       'smm-tilt': 'off', 'smm-gore': 'low', 'smm-blood': 'normal', 'smm-vision': 'auto',
@@ -52,8 +57,8 @@ const PRESETS = {
     noreplay: false,
   },
   extreme: {
-    name: '极致性能',
-    hint: '再锁定 LOWEST 画质 + 75% 渲染比例 + 不限帧，并停止回放录制',
+    name: L('极致性能', 'Extreme'),
+    hint: L('再锁定 LOWEST 画质 + 75% 渲染比例 + 不限帧，并停止回放录制', 'Also locks LOWEST quality + 75% render scale + unlimited FPS and stops replay recording.'),
     values: {
       'lv-quality': '3', 'lv-rscale': '75', 'smm-shadows': 'off', 'smm-weather': 'off',
       'smm-tilt': 'off', 'smm-gore': 'off', 'smm-blood': 'off', 'smm-vision': 'off',
@@ -78,13 +83,13 @@ function ensureBridge() {
 function gpuInfo() {
   try {
     const c = document.getElementById('gl');
-    if (!c) return '未知';
+    if (!c) return L('未知', 'unknown');
     const gl = c.getContext('webgl2') || c.getContext('webgl');
-    if (!gl) return '未知';
+    if (!gl) return L('未知', 'unknown');
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   } catch (_) {
-    return '未知';
+    return L('未知', 'unknown');
   }
 }
 
@@ -92,7 +97,7 @@ function perfInfo() {
   try {
     const p = window.__perf && window.__perf();
     if (!p) return '';
-    return `FPS ${Math.round(p.fps)} · 模拟 ${Math.round(p.sim)}ms · 绘制 ${(p.rig || 0).toFixed(1)}ms · 单位 ${p.units} · 可见 ${p.vis}`;
+    return L(`FPS ${Math.round(p.fps)} · 模拟 ${Math.round(p.sim)}ms · 绘制 ${(p.rig || 0).toFixed(1)}ms · 单位 ${p.units} · 可见 ${p.vis}`, `FPS ${Math.round(p.fps)} | sim ${Math.round(p.sim)}ms | draw ${(p.rig || 0).toFixed(1)}ms | units ${p.units} | visible ${p.vis}`);
   } catch (_) {
     return '';
   }

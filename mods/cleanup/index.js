@@ -8,16 +8,21 @@
 // Settings live in localStorage key "smm-clean-cfg" (seconds, 0 = off).
 // The UI is the 清理 tab of the unified F10 menu (spawn-menu mod).
 
+function isZh() {
+  try { return String(document.documentElement.lang || '').toLowerCase().startsWith('zh'); } catch (_) { return true; }
+}
+function L(zh, en) { return isZh() ? zh : en; }
+
 const CFG_KEY = 'smm-clean-cfg';
 
 const DEFAULTS = { corpse: 0, wreck: 0, drops: 0, scraps: 0, blood: 0 };
 
 const ITEMS = [
-  { id: 'corpse', label: '尸体' },
-  { id: 'wreck', label: '载具残骸' },
-  { id: 'drops', label: '掉落武器' },
-  { id: 'scraps', label: '残肢/碎屑' },
-  { id: 'blood', label: '地面血迹' },
+  { id: 'corpse', label: L('尸体', 'Corpses') },
+  { id: 'wreck', label: L('载具残骸', 'Vehicle Wrecks') },
+  { id: 'drops', label: L('掉落武器', 'Dropped Weapons') },
+  { id: 'scraps', label: L('残肢/碎屑', 'Limbs & Debris') },
+  { id: 'blood', label: L('地面血迹', 'Ground Blood') },
 ];
 
 function loadCfg() {

@@ -10,6 +10,11 @@ function tr(s) {
   return s;
 }
 
+function isZh() {
+  try { return String(document.documentElement.lang || '').toLowerCase().startsWith('zh'); } catch (_) { return true; }
+}
+function L(zh, en) { return isZh() ? zh : en; }
+
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -72,13 +77,13 @@ function screenToGround(M, clientX, clientY) {
 }
 
 function unitTag(uDef) {
-  if (!uDef) return '步兵';
-  if (uDef.mount) return '骑兵';
-  if (uDef.rank === 'standard' || (uDef.gear && uDef.gear.banner)) return '旗手';
-  if ((uDef.G && uDef.G.officer) || uDef.key === 'officer') return '军官';
-  if (uDef.rank === 'skirm') return '散兵';
-  if (uDef.ranged) return '远程';
-  return '步兵';
+  if (!uDef) return L('步兵', 'Infantry');
+  if (uDef.mount) return L('骑兵', 'Cavalry');
+  if (uDef.rank === 'standard' || (uDef.gear && uDef.gear.banner)) return L('旗手', 'Bannerman');
+  if ((uDef.G && uDef.G.officer) || uDef.key === 'officer') return L('军官', 'Officer');
+  if (uDef.rank === 'skirm') return L('散兵', 'Skirmisher');
+  if (uDef.ranged) return L('远程', 'Ranged');
+  return L('步兵', 'Infantry');
 }
 
 function spawnSquadAt(M, armyKey, uDef, teamIdx, cx, cz, count, form) {
@@ -322,7 +327,7 @@ export function init(M) {
   function headerHtml() {
     return `
       <div class="sp-hd">
-        <span>刷兵菜单</span>
+        <span>${L('刷兵菜单', 'Spawn Menu')}</span>
         <button class="sp-btn close" data-act="close">X</button>
       </div>`;
   }
@@ -378,18 +383,18 @@ export function init(M) {
 
   function spawnAtWorld(wx, wz) {
     if (!M.bX || (M.bX.phase !== 'fight' && M.bX.phase !== 'deploy')) {
-      setMsg('请先开始一场战斗');
+      setMsg(L('请先开始一场战斗', 'Start a battle first'));
       return;
     }
     const wt = M.wt || {};
     const army = wt[armyKey];
     const uDef = army && army.units && army.units.find(u => u && u.key === unitKey);
     if (!uDef) {
-      setMsg('请先选择兵种');
+      setMsg(L('请先选择兵种', 'Select a unit first'));
       return;
     }
     const n = spawnSquadAt(M, armyKey, uDef, teamIdx, wx, wz, count, form);
-    setMsg(n > 0 ? `已刷出 ${n} 个 ${tr(uDef.name || uDef.key)}` : '刷兵失败');
+    setMsg(n > 0 ? L(`已刷出 ${n} 个 ${tr(uDef.name || uDef.key)}`, `Spawned ${n} × ${tr(uDef.name || uDef.key)}`) : L('刷兵失败', 'Spawn failed'));
   }
 
   function spawnAtCamera() {
@@ -409,7 +414,7 @@ export function init(M) {
         n++;
       }
     }
-    setMsg(`已集结 ${n} 人`);
+    setMsg(L(`已集结 ${n} 人`, `Rallied ${n} units`));
   }
 
   function render() {
@@ -440,10 +445,10 @@ export function init(M) {
       .join('');
 
     const formBtns = [
-      ['line', '横队'],
-      ['column', '纵队'],
-      ['square', '方阵'],
-      ['scatter', '零散'],
+      ['line', L('横队', 'Line')],
+      ['column', L('纵队', 'Column')],
+      ['square', L('方阵', 'Square')],
+      ['scatter', L('零散', 'Scatter')],
     ]
       .map(([k, lbl]) => `<button class="sp-btn ${form === k ? 'on' : ''}" data-form="${k}">${lbl}</button>`)
       .join('');
@@ -466,41 +471,41 @@ export function init(M) {
           </div>`,
           )
           .join('')
-      : `<div class="sp-it" style="justify-content:center;color:#787664;">没有兵种</div>`;
+      : `<div class="sp-it" style="justify-content:center;color:#787664;">${L('没有兵种', 'No units')}</div>`;
 
     panel.innerHTML = headerHtml() + `
       <div class="sp-bd">
-        <div class="sp-lbl">阵营</div>
+        <div class="sp-lbl">${L('阵营', 'Side')}</div>
         <div class="sp-row">${sideBtns}</div>
 
-        <div class="sp-lbl">军队</div>
+        <div class="sp-lbl">${L('军队', 'Army')}</div>
         <select class="sp-sel" id="sp-army">${armyOpts}</select>
 
-        <input class="sp-in" id="sp-q" type="text" placeholder="筛选兵种…" value="${search.replace(/"/g, '&quot;')}" />
+        <input class="sp-in" id="sp-q" type="text" placeholder="${L('筛选兵种…', 'Filter units…')}" value="${search.replace(/"/g, '&quot;')}" />
         <div class="sp-list">${listHtml}</div>
 
-        <div class="sp-lbl">数量</div>
+        <div class="sp-lbl">${L('数量', 'Count')}</div>
         <div class="sp-row">${countBtns}</div>
 
-        <div class="sp-lbl">阵形</div>
+        <div class="sp-lbl">${L('阵形', 'Formation')}</div>
         <div class="sp-row">${formBtns}</div>
 
         <div class="sp-div"></div>
         <div class="sp-row">
-          <button class="sp-btn ${placeMode ? 'place-on' : ''}" data-act="place">${placeMode ? '放置: 开' : '放置: 关'}</button>
-          <button class="sp-btn" data-act="cam">镜头处 [B]</button>
+          <button class="sp-btn ${placeMode ? 'place-on' : ''}" data-act="place">${placeMode ? L('放置: 开', 'Place: ON') : L('放置: 关', 'Place: OFF')}</button>
+          <button class="sp-btn" data-act="cam">${L('镜头处 [B]', 'At Camera [B]')}</button>
         </div>
-        <button class="sp-btn" data-act="rally">集结并治疗本方</button>
+        <button class="sp-btn" data-act="rally">${L('集结并治疗本方', 'Rally & Heal Side')}</button>
 
         <div class="sp-msg">${msg}</div>
-        <div class="sp-hint">左键点地面: 刷兵 &nbsp;|&nbsp; F10: 开关菜单 &nbsp;|&nbsp; F9: 性能与清理</div>
+        <div class="sp-hint">${L('左键点地面: 刷兵 &nbsp;|&nbsp; F10: 开关菜单 &nbsp;|&nbsp; F9: 性能与清理', 'LMB on ground: spawn &nbsp;|&nbsp; F10: toggle menu &nbsp;|&nbsp; F9: performance & cleanup')}</div>
       </div>
     `;
     bindShell();
 
     panel.querySelector('[data-act="place"]').onclick = () => {
       placeMode = !placeMode;
-      setMsg(placeMode ? '点击地面刷兵' : '鼠标放置已关闭');
+      setMsg(placeMode ? L('点击地面刷兵', 'Click the ground to spawn') : L('鼠标放置已关闭', 'Click-to-spawn OFF'));
     };
     panel.querySelector('[data-act="cam"]').onclick = () => spawnAtCamera();
     panel.querySelector('[data-act="rally"]').onclick = () => rallySide();
