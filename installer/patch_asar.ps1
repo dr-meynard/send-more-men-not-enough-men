@@ -139,6 +139,36 @@ function Patch-MainJs {
   $replProto = "  protocol.handle('app', req => {`n    const u = new URL(req.url);`n    if (u.host === 'game' && u.pathname.startsWith('/mods/')) {`n      const rel = decodeURIComponent(u.pathname.slice('/mods/'.length));`n      const mf = path.normalize(path.join(MODS_DIR, rel));`n      if (!mf.startsWith(MODS_DIR + path.sep) || !fs.existsSync(mf) || !fs.statSync(mf).isFile())`n        return new Response('mod file not found', { status: 404 });`n      const body = fs.readFileSync(mf);`n      return new Response(body, { headers: { 'content-type': MIME[path.extname(mf).toLowerCase()] || 'application/octet-stream', 'content-length': String(body.length) } });`n    }`n    const"
   if (-not $Text.Contains($targetProto)) { throw "Could not locate protocol.handle('app') in main.js" }
   $Text = $Text.Replace($targetProto, $replProto)
+
+  # 5. Unit sprite atlas: only hold cells for on-screen units and recycle off-screen ones.
+  #    Vanilla allocates one atlas cell per unit forever (dead bodies keep theirs until despawn),
+  #    and the atlas is capped by maxTextureSize (21 cols x 170 rows = 3570 cells on 16K GPUs).
+  #    With the raised 10,000/side cap, units past ~3570 never get a cell and are simply skipped
+  #    by the renderer (they still fight, but their sprites disappear). Moving allocation after the
+  #    frustum test and freeing cells when off-screen keeps the atlas bounded by visible units.
+  $mStack = [regex]::Match($Text, 'e\.gone\)\{e\.cell>=0&&\(([A-Za-z0-9_$]+)\.push\(e\.cell\),e\.cell=-1\)')
+  $mAtlas = [regex]::Match($Text, 'if\(e\.cell<0\)\{if\(!([A-Za-z0-9_$]+)\(e\)\)\{\(e\.v3\|\|e\.fly\)&&([A-Za-z0-9_$]+)\(e,A\);continue\}e\.dirty=!0\}if\(([A-Za-z0-9_$]+)\.center\.set\(e\.x,e\.y\+1,e\.z\),\3\.radius=2\.6\*e\.sc,!([A-Za-z0-9_$]+)\.intersectsSphere\(\3\)\)\{e\.vis=!1,\(e\.v3\|\|e\.fly\)&&\2\(e,A\);continue\}')
+  if (-not $mStack.Success -or -not $mAtlas.Success) {
+    throw "Could not locate unit atlas allocation loop in app/index.html"
+  }
+  $sStack = $mStack.Groups[1].Value
+  $sQh = $mAtlas.Groups[1].Value
+  $sDke = $mAtlas.Groups[2].Value
+  $sYl = $mAtlas.Groups[3].Value
+  $sFr = $mAtlas.Groups[4].Value
+  $atlasOld = $mAtlas.Value
+  $atlasNew = "if(" + $sYl + ".center.set(e.x,e.y+1,e.z)," + $sYl + ".radius=2.6*e.sc,!" + $sFr + ".intersectsSphere(" + $sYl + ")){e.vis=!1,e.cell>=0&&(" + $sStack + ".push(e.cell),e.cell=-1),(e.v3||e.fly)&&" + $sDke + "(e,A);continue}if(e.cell<0){if(!" + $sQh + "(e)){(e.v3||e.fly)&&" + $sDke + "(e,A);continue}e.dirty=!0}"
+  $Text = $Text.Replace($atlasOld, $atlasNew)
+
+  # Double atlas width (2048 -> 4096, 21 -> 42 cells per row) so the cell cap rises
+  # from 3570 to 7140 on 16K-texture GPUs (and 1785 -> 3570 on 8K GPUs).
+  $mAtlasConst = [regex]::Match($Text, 'const ([A-Za-z0-9_$]+)=2048,([A-Za-z0-9_$]+)=21,([A-Za-z0-9_$]+)=96;')
+  if (-not $mAtlasConst.Success) {
+    throw "Could not locate unit atlas constants in app/index.html"
+  }
+  $atlasConstOld = $mAtlasConst.Value
+  $atlasConstNew = "const " + $mAtlasConst.Groups[1].Value + "=4096," + $mAtlasConst.Groups[2].Value + "=42," + $mAtlasConst.Groups[3].Value + "=96;"
+  $Text = $Text.Replace($atlasConstOld, $atlasConstNew)
   return $Text
 }
 
