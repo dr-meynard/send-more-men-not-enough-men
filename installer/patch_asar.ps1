@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$GameDir = "",
   [switch]$Uninstall
 )
@@ -69,6 +69,8 @@ $modsDst = Join-Path $resolvedGame "mods"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $modsSrc = Join-Path $repoRoot "mods"
 
+$gpuPrefKey = "HKCU:\Software\Microsoft\DirectX\UserGpuPreferences"
+
 if ($Uninstall) {
   if (Test-Path $bakPath) {
     Copy-Item $bakPath $asarPath -Force
@@ -80,6 +82,12 @@ if ($Uninstall) {
     Remove-Item $modsDst -Recurse -Force
     Write-Host "[OK] Removed mods/ folder." -ForegroundColor Green
   }
+  try {
+    if (Test-Path $gpuPrefKey) {
+      Remove-ItemProperty -Path $gpuPrefKey -Name $targetExe -ErrorAction SilentlyContinue
+      Write-Host "[OK] Removed Windows per-app GPU preference (High performance) for SendMoreMen.exe."
+    }
+  } catch {}
   exit 0
 }
 
@@ -139,6 +147,11 @@ function Patch-MainJs {
   $replProto = "  protocol.handle('app', req => {`n    const u = new URL(req.url);`n    if (u.host === 'game' && u.pathname.startsWith('/mods/')) {`n      const rel = decodeURIComponent(u.pathname.slice('/mods/'.length));`n      const mf = path.normalize(path.join(MODS_DIR, rel));`n      if (!mf.startsWith(MODS_DIR + path.sep) || !fs.existsSync(mf) || !fs.statSync(mf).isFile())`n        return new Response('mod file not found', { status: 404 });`n      const body = fs.readFileSync(mf);`n      return new Response(body, { headers: { 'content-type': MIME[path.extname(mf).toLowerCase()] || 'application/octet-stream', 'content-length': String(body.length) } });`n    }`n    const"
   if (-not $Text.Contains($targetProto)) { throw "Could not locate protocol.handle('app') in main.js" }
   $Text = $Text.Replace($targetProto, $replProto)
+
+  # Perf: ask Chromium for the high-performance GPU (discrete GPU on laptops) before the app becomes ready.
+  $gpuAnchor = "app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');"
+  if (-not $Text.Contains($gpuAnchor)) { throw "Could not locate autoplay-policy switch in main.js" }
+  $Text = $Text.Replace($gpuAnchor, $gpuAnchor + "`napp.commandLine.appendSwitch('force_high_performance_gpu');")
   return $Text
 }
 
@@ -261,6 +274,51 @@ function Patch-IndexHtml {
   $atlasConstOld = $mAtlasConst.Value
   $atlasConstNew = "const " + $mAtlasConst.Groups[1].Value + "=4096," + $mAtlasConst.Groups[2].Value + "=42," + $mAtlasConst.Groups[3].Value + "=96;"
   $Text = $Text.Replace($atlasConstOld, $atlasConstNew)
+
+  # 7. Perf: inline the hover/glide predicates in the per-unit altitude/alien loop
+  #    (same math, saves two function calls per unit per sim tick).
+  $mPred = [regex]::Match($Text, 'if\(([A-Za-z0-9_$]+)\(t\)\)t\.alive\?([A-Za-z0-9_$]+)\(t,e\):t\.ab&&([A-Za-z0-9_$]+)\(t,!0\);else if\(!([A-Za-z0-9_$]+)\(t\)\)continue;')
+  if (-not $mPred.Success) {
+    throw "Could not locate hover/glide predicate loop in app/index.html"
+  }
+  $predOld = $mPred.Value
+  $predNew = "if(t.T&&t.T.hover)t.alive?" + $mPred.Groups[2].Value + "(t,e):t.ab&&" + $mPred.Groups[3].Value + "(t,!0);else if(!(t.T&&t.T.glide))continue;"
+  $Text = $Text.Replace($predOld, $predNew)
+
+  # 8. Perf: optional replay-recording skip (mod perf mod toggles window.__smmPerf.noreplay).
+  #    The replay keyframe loop is skipped entirely; nothing else depends on it.
+  $replayOld = 'function(){for(const e of Db)e.gone||e.rUp!==UL||(e.alive&&!e.down&&Ca>e.rt1'
+  if ($Text.Contains($replayOld)) {
+    $replayNew = 'function(){if(window.__smmPerf&&window.__smmPerf.noreplay)return;for(const e of Db)e.gone||e.rUp!==UL||(e.alive&&!e.down&&Ca>e.rt1'
+    $Text = $Text.Replace($replayOld, $replayNew)
+  } else {
+    throw "Could not locate replay keyframe loop in app/index.html"
+  }
+
+  # 9. Perf: morale update (runs for every alive unit every N ticks) queries the
+  #    spatial grid twice: once for a leader within 15 (xke) and once for everyone
+  #    within 10. Reuse the single 15-radius query and filter to 10 locally.
+  #    Semantics identical: VL(15) always contains every unit VL(10) would return
+  #    (same spatial grid, larger box) and the 10-radius loop already discards
+  #    anything outside +-10 on both axes.
+  $mPke = [regex]::Match($Text, 'function ([A-Za-z0-9_$]+)\(([A-Za-z0-9_$]+),([A-Za-z0-9_$]+)\)\{let ([A-Za-z0-9_$]+)=1\.2;([A-Za-z0-9_$]+)\(\2,15\)&&\(\4\+=2\.2\);let ([A-Za-z0-9_$]+)=0,([A-Za-z0-9_$]+)=0,([A-Za-z0-9_$]+)=0;for\(const ([A-Za-z0-9_$]+) of ([A-Za-z0-9_$]+)\(\2\.x,\2\.z,10\)\)\9===\2\|\|!\9\.active\(\)\|\|Math\.abs\(\9\.x-\2\.x\)>10\|\|Math\.abs\(\9\.z-\2\.z\)>10\|\|\(\9\.team===\2\.team\?\6\+\+:"broken"===\9\.morS\|\|\9\.fly\|\|\(\7\+\+,\9\.T\.fear>\8&&\(\8=\9\.T\.fear\)\)\);')
+  if (-not $mPke.Success) {
+    throw "Could not locate morale update function in app/index.html"
+  }
+  $pkeOld = $mPke.Value
+  $sPkeFn = $mPke.Groups[1].Value
+  $sPkeUnit = $mPke.Groups[2].Value
+  $sPkeDt = $mPke.Groups[3].Value
+  $sPkeAcc = $mPke.Groups[4].Value
+  $sPkeLeader = $mPke.Groups[5].Value
+  $sPkeN = $mPke.Groups[6].Value
+  $sPkeA = $mPke.Groups[7].Value
+  $sPkeO = $mPke.Groups[8].Value
+  $sPkeLv = $mPke.Groups[9].Value
+  $sPkeVl = $mPke.Groups[10].Value
+  $pkeNew = "function $sPkeFn($sPkeUnit,$sPkeDt){let $sPkeAcc=1.2,$sPkeN=0,$sPkeA=0,$sPkeO=0;const `$smmQ=$sPkeVl($sPkeUnit.x,$sPkeUnit.z,15);for(const `$smmU of `$smmQ)if(`$smmU!==$sPkeUnit&&`$smmU.team===$sPkeUnit.team&&`$smmU.active()&&`"broken`"!==`$smmU.morS&&(`$smmU.G.officer||`$smmU.banner||`"standard`"===`$smmU.T.rank)&&Math.hypot(`$smmU.x-$sPkeUnit.x,`$smmU.z-$sPkeUnit.z)<15){$sPkeAcc+=2.2;break}for(const `$smmU of `$smmQ)`$smmU===$sPkeUnit||!`$smmU.active()||Math.abs(`$smmU.x-$sPkeUnit.x)>10||Math.abs(`$smmU.z-$sPkeUnit.z)>10||(`$smmU.team===$sPkeUnit.team?$sPkeN++:`"broken`"===`$smmU.morS||`$smmU.fly||($sPkeA++,`$smmU.T.fear>$sPkeO&&($sPkeO=`$smmU.T.fear)));"
+  $Text = $Text.Replace($pkeOld, $pkeNew)
+
   return $Text
 }
 
@@ -361,7 +419,16 @@ try {
 Move-Item $tmpAsar $asarPath -Force
 Write-Host "[OK] Patched app.asar successfully!" -ForegroundColor Green
 
+# Perf: Windows graphics preference -> High performance (discrete GPU) for this exact exe.
+try {
+  if (-not (Test-Path $gpuPrefKey)) { New-Item -Path $gpuPrefKey -Force | Out-Null }
+  Set-ItemProperty -Path $gpuPrefKey -Name $targetExe -Value "GpuPreference=2;" -Type String
+  Write-Host "[OK] Set Windows 'High performance' GPU preference for SendMoreMen.exe." -ForegroundColor Green
+} catch {
+  Write-Host "[WARN] Could not set Windows GPU preference: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+
 if (Test-Path $modsDst) { Remove-Item $modsDst -Recurse -Force }
 Copy-Item $modsSrc $modsDst -Recurse -Force
 Write-Host "[OK] Installed mods/ to $modsDst" -ForegroundColor Green
-Write-Host "Done! Launch SEND MORE MEN from Steam. Press F10 or Alt+S in battle for the Spawn Menu." -ForegroundColor Cyan
+Write-Host "Done! Launch SEND MORE MEN from Steam. Use F9 / Alt+P for the Perf Panel (presets), F10 or Alt+S in battle for the Spawn Menu." -ForegroundColor Cyan
