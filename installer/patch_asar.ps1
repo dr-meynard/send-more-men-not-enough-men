@@ -319,6 +319,62 @@ function Patch-IndexHtml {
   $pkeNew = "function $sPkeFn($sPkeUnit,$sPkeDt){let $sPkeAcc=1.2,$sPkeN=0,$sPkeA=0,$sPkeO=0;const `$smmQ=$sPkeVl($sPkeUnit.x,$sPkeUnit.z,15);for(const `$smmU of `$smmQ)if(`$smmU!==$sPkeUnit&&`$smmU.team===$sPkeUnit.team&&`$smmU.active()&&`"broken`"!==`$smmU.morS&&(`$smmU.G.officer||`$smmU.banner||`"standard`"===`$smmU.T.rank)&&Math.hypot(`$smmU.x-$sPkeUnit.x,`$smmU.z-$sPkeUnit.z)<15){$sPkeAcc+=2.2;break}for(const `$smmU of `$smmQ)`$smmU===$sPkeUnit||!`$smmU.active()||Math.abs(`$smmU.x-$sPkeUnit.x)>10||Math.abs(`$smmU.z-$sPkeUnit.z)>10||(`$smmU.team===$sPkeUnit.team?$sPkeN++:`"broken`"===`$smmU.morS||`$smmU.fly||($sPkeA++,`$smmU.T.fear>$sPkeO&&($sPkeO=`$smmU.T.fear)));"
   $Text = $Text.Replace($pkeOld, $pkeNew)
 
+  # 10. Cleanup helpers for the cleanup mod: ground (blood) reset, obstacle removal,
+  #     dropped-part kill, plus a base-ground snapshot for single-buffer maps.
+  $mGround = [regex]::Match($Text, 'function ([A-Za-z0-9_$]+)\(\)\{cT\.length=0,([A-Za-z0-9_$]+)!==([A-Za-z0-9_$]+)&&\2\.set\(\3\),xd\.fill\(0\),Pd=0,([A-Za-z0-9_$]+)\.needsUpdate=!0\}')
+  if (-not $mGround.Success) { throw "Could not locate ground-reset function in app/index.html" }
+  $sQd = $mGround.Groups[1].Value
+  $sUd = $mGround.Groups[2].Value
+  $sBd = $mGround.Groups[3].Value
+  $sGt = $mGround.Groups[4].Value
+
+  $mDirty = [regex]::Match($Text, 'const yd=64;let ([A-Za-z0-9_$]+)=Cd/yd,([A-Za-z0-9_$]+)=new Uint8Array\(\1\*\1\),([A-Za-z0-9_$]+)=0;')
+  if (-not $mDirty.Success) { throw "Could not locate ground dirty-tile state in app/index.html" }
+  $sWd = $mDirty.Groups[1].Value
+  $sXd = $mDirty.Groups[2].Value
+  $sPd = $mDirty.Groups[3].Value
+
+  $mGs = [regex]::Match($Text, 'const ([A-Za-z0-9_$]+)=\{on:!1,ovA:1,CT:320,E:new Map')
+  if (-not $mGs.Success) { throw "Could not locate big-map ground overlay in app/index.html" }
+  $sGs = $mGs.Groups[1].Value
+
+  $mObst = [regex]::Match($Text, 'function ([A-Za-z0-9_$]+)\(e\)\{const t=([A-Za-z0-9_$]+)\.indexOf\(e\);t>=0&&\2\.splice\(t,1\);for\(const t of ([A-Za-z0-9_$]+)\)if\(t\)\{const A=t\.indexOf\(e\);A>=0&&t\.splice\(A,1\)\}')
+  if (-not $mObst.Success) { throw "Could not locate obstacle-removal function in app/index.html" }
+  $sXw = $mObst.Groups[1].Value
+
+  $mParts = [regex]::Match($Text, 'let ([A-Za-z0-9_$]+)=\[\];const ([A-Za-z0-9_$]+)=\[\];let ([A-Za-z0-9_$]+)=220,([A-Za-z0-9_$]+)=0;')
+  if (-not $mParts.Success) { throw "Could not locate dropped-part pool in app/index.html" }
+  $sHx = $mParts.Groups[1].Value
+  $sRx = $mParts.Groups[4].Value
+
+  $mMapBase = [regex]::Match($Text, 'yield\*zd\(\),([A-Za-z0-9_$]+)\.magFilter=e\.LinearFilter')
+  if (-not $mMapBase.Success) { throw "Could not locate map base generator call in app/index.html" }
+  $Text = $Text.Replace($mMapBase.Value, "yield*zd(),window.__smmCleanBase=(" + $sBd + "===" + $sUd + "?" + $sUd + ".slice():null)," + $mMapBase.Groups[1].Value + ".magFilter=e.LinearFilter")
+
+  $help = "window.__smmClean={" +
+    "resetGround(){try{" +
+      "if($sUd===$sBd){if(!window.__smmCleanBase)return !1;$sUd.set(window.__smmCleanBase);$sXd.fill(1);$sPd=$sWd*$sWd;$sGt.needsUpdate=!0;}" +
+      "else{$sQd();}" +
+      "if($sGs.on&&$sGs.E){for(const e of $sGs.E.values()){e.h=null;e.row=0;e.done=!1;e.ops.length=0;if(e.dirty){e.dirty.fill(1);e.dn=e.dirty.length;}}}" +
+      "return !0}catch(e){return !1}}," +
+    "removeObst(o){try{if(!o)return !1;$sXw(o);return !0}catch(e){return !1}}," +
+    "killPart(p){try{if(!p||p.dying)return !1;p.dying=!0;p.fade=0;$sRx--;return !0}catch(e){return !1}}," +
+    "get groundMode(){return($sGs.on?'big':(${sUd}===${sBd}?'one':'std'))}," +
+    "get parts(){return $sHx}" +
+    "};"
+  $loaderAnchor = "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
+  if (-not $Text.Contains($loaderAnchor)) { throw "Could not locate mod loader import anchor in app/index.html" }
+  $Text = $Text.Replace($loaderAnchor, $help + $loaderAnchor)
+
+  # 11. Menu key hook: the game installs window keydown capture listeners that swallow
+  #     keys like F10/Escape before late mod listeners run. Install a small early capture
+  #     listener in <head> that forwards to window.__smmEarlyKey (set by the menu mod).
+  if (-not $Text.Contains('window.__smmKeyHook')) {
+    if (-not $Text.Contains('</head>')) { throw "Could not locate </head> in app/index.html" }
+    $earlyHook = '<script>window.__smmKeyHook=!0;window.addEventListener("keydown",function(e){try{window.__smmEarlyKey&&window.__smmEarlyKey(e)}catch(o){}},!0);</script>'
+    $Text = $Text.Replace('</head>', $earlyHook + '</head>')
+  }
+
   return $Text
 }
 
@@ -431,4 +487,4 @@ try {
 if (Test-Path $modsDst) { Remove-Item $modsDst -Recurse -Force }
 Copy-Item $modsSrc $modsDst -Recurse -Force
 Write-Host "[OK] Installed mods/ to $modsDst" -ForegroundColor Green
-Write-Host "Done! Launch SEND MORE MEN from Steam. Use F9 / Alt+P for the Perf Panel (presets), F10 or Alt+S in battle for the Spawn Menu." -ForegroundColor Cyan
+Write-Host "Done! Launch SEND MORE MEN from Steam. Press F10 (or Alt+S) for the SMM menu: Spawn / Perf / Cleanup tabs." -ForegroundColor Cyan

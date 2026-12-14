@@ -1,56 +1,44 @@
-# NOT ENOUGH MEN! — Spawn Menu & No 1000-Man Limit
+# NOT ENOUGH MEN! — Spawn Menu, Performance Pack & Map Cleanup (F10)
 
-**A native-styled in-battle Spawn Menu (`F10`) + 10,000-man battle size limit unlocker for *SEND MORE MEN*.**
+**A native-styled in-battle menu (`F10`) with Spawn, Performance and Cleanup tabs + 10,000-man battle size support for *SEND MORE MEN*.**
 
-![2090 English vs 1550 Sparta with Spawn Menu](assets/hero.jpg)
+Based on the mod by gerasimbodka-stack. This version adds:
 
-## Features
-* **No 1,000-Man Limit:** Lifts the army size cap from `1,000` to **`10,000` men per side** across Custom Battles, sliders, and the Army Editor.
-* **In-Battle Spawn Menu (`F10` / `Alt+S`):** Native *SEND MORE MEN* UI style (`Silkscreen`, sharp brass-olive panels), completely hidden when closed.
-* **Spawn Directly Under Cursor:** Enable `PLACE: ON` (default) and left-click anywhere on the battlefield to spawn squads right where you point.
-* **All Armies & Units:** Pick any side (auto-switches to that side's army first), filter any unit in the game, choose count (`1 / 5 / 10 / 25 / 50 / 100`), formation (`LINE / COL / SQ / SCT`), or hit `RALLY & HEAL SIDE`.
-* **Fallback Spawn at Camera (`B`):** Spawn right at the center of the camera anytime.
-* **Simplified Chinese:** The Spawn Menu UI, unit names and unit tags are localized to Simplified Chinese, and the game starts in Chinese by default.
-* **Performance Pack (`F9` / `Alt+P`):** Optional one-click performance presets (light / extreme), preset details from the game's own graphics settings, an optional "stop replay recording" switch, and Windows "High performance" GPU preference for the game executable. Unit sprites, unit stats and battle rules are untouched.
+* **Sprite-atlas fix (high unit counts):** The unit sprite atlas is widened (2048→4096 px, 21→42 cells per row; 7,140 cells on 16K-texture GPUs) and atlas cells are only allocated for units inside the camera frustum and freed when they leave it. Units past the old 3,570-cell cap used to become invisible while still fighting; with the fix 6,000+ rendered units were tested with zero missing sprites.
+* **Unified SMM Menu (`F10` / `Alt+S`):** one panel, three tabs — **Spawn / Perf / Cleanup** — styled after the game UI (Silkscreen, sharp brass-olive panels).
+* **Spawn tab:** pick side and army, filter units, choose count (`1 / 5 / 10 / 25 / 50 / 100`) and formation (`LINE / COL / SQ / SCT`), left-click the ground to spawn (`PLACE: ON`), `B` spawns at the camera, `RALLY & HEAL SIDE` heals your side.
+* **Perf tab:** shows GPU string and live FPS / sim ms / draw ms / unit count / visible count. Presets *Light* (温和优化) and *Extreme* (极致性能) write the game's own settings (`lv-quality`, `lv-rscale`, `smm-shadows`, `smm-weather`, `smm-tilt`, `smm-gore`, `smm-blood`, `smm-vision`, `smm-fpscap`), a replay-recording switch (`smm-perf-noreplay`, applied immediately) and *Reset to defaults*. **Apply & Reload** reloads the page (returns to the title screen; an ongoing battle ends).
+* **Cleanup tab:** per-kind auto-remove timers (seconds, `0` = off, applied immediately) and one-click Clear buttons for **corpses**, **vehicle wrecks**, **dropped weapons**, **limbs/scraps**, and **ground blood** (one-click ground reset works on standard, single-buffer and big maps). A corpse that can revive (zombie / infected / vampire / necromancer target) is always left for the game; each kind has a live count. Config is stored in `smm-clean-cfg`.
+* **CPU optimizations (behaviour-preserving):** morale update reuses one spatial query instead of two, hover/glide predicates are inlined, and replay keyframe recording can be skipped from the Perf tab. Combined with a Windows "High performance" GPU preference set for `SendMoreMen.exe` by the installer.
+* **Simplified Chinese:** menu UI, unit names and unit tags are Chinese; the game starts in Simplified Chinese (`pick:"zh-CN"`).
 
----
-
-## How to Install (Windows / Steam)
-
-> **Important:** Close **SEND MORE MEN** before installing or uninstalling.
-
-### Option 1 — Easiest (1-Click Auto-Installer)
-1. Download **`SMM-NotEnoughMen-AutoInstall.bat`** from the [GitHub](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest/download/SMM-NotEnoughMen-AutoInstall.bat).
-2. Save it anywhere (for example, your **Desktop** or **Downloads** folder) and **double-click it**.
-3. It automatically downloads the latest release, finds your Steam `SEND MORE MEN` folder, backs up `app.asar.bak`, and installs the mod.
-4. Launch **SEND MORE MEN** from Steam!
-
-### Option 2 — Manual Install (ZIP)
-1. Download **`Source code (zip)`** from the [**Latest Release**](https://github.com/gerasimbodka-stack/send-more-men-not-enough-men/releases/latest).
-2. **Extract the ZIP anywhere outside the game folder** (e.g., Desktop or Downloads — *you do NOT need to unpack it into the Steam folder*).
-3. Open the extracted folder and double-click **`install_mod.bat`**.
-   * It automatically detects your Steam `SEND MORE MEN` installation, backs up the original `resources\app.asar.bak`, patches `app.asar`, copies the `mods\` folder into the game directory, and sets the Windows "High performance" GPU preference for the game executable.
-4. Launch **SEND MORE MEN** from Steam!
+Unit sprites, unit stats and battle rules are not changed by the Perf/Cleanup tabs.
 
 ---
+
+## Install / Uninstall (Windows / Steam)
+
+> Close **SEND MORE MEN** before installing or uninstalling.
+
+* **Install:** extract this repository anywhere outside the game folder and run **`install_mod.bat`**. It detects the Steam `SEND MORE MEN` folder, backs up the original `resources\app.asar` to `app.asar.bak`, patches `app.asar`, copies `mods\` into the game folder, and sets the Windows "High performance" GPU preference for `SendMoreMen.exe`.
+* **Manual:** run `powershell -NoProfile -ExecutionPolicy Bypass -File installer\patch_asar.ps1 -GameDir "E:\SteamLibrary\steamapps\common\SEND MORE MEN"`.
+* **Uninstall:** run **`uninstall_mod.bat`** (restores `app.asar.bak`, removes `mods\` and the GPU preference). Or in Steam: *Properties → Installed Files → Verify integrity of game files*.
+* The upstream one-click release installer downloads the upstream release, which does not include these changes; use the source archive from this branch instead.
+* **After a game update:** rerun `install_mod.bat`.
 
 ## Controls
-* **`F10`** or **`Alt+S`** — Open / close the Spawn Menu in battle
-* **`F9`** or **`Alt+P`** — Open / close the Performance Pack panel
-* **`LMB` on ground** (when `PLACE: ON`) — Spawn selected squad under cursor
-* **`B`** — Spawn selected squad at camera center
 
-## Performance Pack (`F9`)
+* **`F10`** or **`Alt+S`** — open / close the SMM Menu (Spawn / Perf / Cleanup tabs)
+* **`Esc`** — close the menu
+* **`LMB` on ground** (Spawn tab, `PLACE: ON`) — spawn the selected squad under the cursor
+* **`B`** (Spawn tab) — spawn the selected squad at the camera center
 
-The Performance Pack is a normal mod in `mods\perf\`; it changes nothing until you pick a preset and press **Apply & Reload**.
-* **Light (温和优化):** turns off cosmetic options through the game's own settings: shadows, weather, depth blur, and sets gore to low (blood colour stays normal). Units, unit sprites and battle rules are unchanged.
-* **Extreme (极致性能):** also locks quality to LOWEST, render scale to 75%, frame cap to unlimited, and stops replay recording. The panel warns that the game may run slower to simulate a huge battle and replays may not be saved while this is active.
-* **Reset to defaults (恢复游戏默认):** removes the mod's saved graphics overrides.
-* The panel shows the live FPS, simulation ms, draw ms, unit count and visible count for reference.
+The game installs window-level `keydown` capture listeners that swallow keys such as F10 before a late mod listener runs; the patched `index.html` installs a tiny early capture listener that forwards keys to the menu mod, so `F10`/`Alt+S`/`Esc`/`B` always work.
 
-Under huge battles (several thousand units) CPU simulation is the bottleneck; the pack also includes behavior-preserving CPU optimizations (faster morale-neighbour query, inlined unit checks, optional replay-recording skip).
+## Files
 
-## Updating & Uninstalling
-* **Updating:** Close the game and rerun the auto-installer to download and install the latest published release.
-* **Uninstall / Restore Vanilla:** Run **`uninstall_mod.bat`** (or in Steam: *Properties → Installed Files → Verify integrity of game files*).
-* **Compatibility error after a game update:** Rerun the auto-installer. If the error persists, report it with the game build and installer output.
+* `mods/loader.js` — lightweight mod loader (reads `mods/manifest.json`, calls each mod's `init`, runs `stepHooks` from `window.__smmOnStep`).
+* `mods/spawn-menu/index.js` — unified menu (Spawn / Perf / Cleanup); exposes `window.__smmMenu`.
+* `mods/perf/index.js` — Performance Pack settings API; exposes `window.__smmPerfAPI` and `window.__smmPerf`.
+* `mods/cleanup/index.js` — timed / one-click map cleanup; exposes `window.__smmCleanupAPI`.
+* `installer/patch_asar.ps1` — installer/patcher (atlas fix, menu bridge, cleanup helpers, key hook, Chinese default).
