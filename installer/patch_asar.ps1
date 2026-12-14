@@ -487,4 +487,4 @@ try {
 if (Test-Path $modsDst) { Remove-Item $modsDst -Recurse -Force }
 Copy-Item $modsSrc $modsDst -Recurse -Force
 Write-Host "[OK] Installed mods/ to $modsDst" -ForegroundColor Green
-Write-Host "Done! Launch SEND MORE MEN from Steam. Press F10 (or Alt+S) for the SMM menu: Spawn / Perf / Cleanup tabs." -ForegroundColor Cyan
+Write-Host "Done! Launch SEND MORE MEN from Steam. Press F10 (or Alt+S) for the spawn menu, F9 (or Alt+P) for the perf + cleanup menu." -ForegroundColor Cyan

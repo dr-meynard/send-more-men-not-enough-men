@@ -15,8 +15,14 @@
       "enabled": true
     },
     {
+      "id": "toolbox",
+      "name": "性能与清理（F9 菜单：性能 + 清理）",
+      "entry": "./toolbox/index.js",
+      "enabled": true
+    },
+    {
       "id": "spawn-menu",
-      "name": "NOT ENOUGH MEN!（F10 统一菜单：刷兵 + 性能 + 清理）",
+      "name": "刷兵菜单（F10 / Alt+S）",
       "entry": "./spawn-menu/index.js",
       "enabled": true
     }

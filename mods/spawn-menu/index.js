@@ -1,6 +1,5 @@
-// Unified F10 menu for SEND MORE MEN: spawn menu + performance settings + map cleanup.
-// The perf and cleanup modules expose their settings through window.__smmPerfAPI and
-// window.__smmCleanupAPI; this module only draws the UI.
+// F10 spawn menu for SEND MORE MEN (with Simplified Chinese labels).
+// The performance + cleanup menu lives in mods/toolbox/index.js on F9.
 
 // 汉化：借用游戏自带 i18n（window.__smmMod.tr），拿不到就原样返回
 function tr(s) {
@@ -35,17 +34,14 @@ function screenToGround(M, clientX, clientY) {
   let cy = ty + Math.sin(el) * dist;
   cy = Math.max(cy, md(cx, cz) + 4) + lift;
 
-  // Forward, right, up basis (right-handed, world up = +Y)
   let fx = tx - cx, fy = ty - cy, fz = tz - cz;
   const fl = Math.hypot(fx, fy, fz) || 1;
   fx /= fl; fy /= fl; fz /= fl;
 
-  // right = normalize(forward x (0,1,0)) = (-fz, 0, fx)
   let rx = -fz, ry = 0, rz = fx;
   const rl = Math.hypot(rx, ry, rz) || 1;
   rx /= rl; rz /= rl;
 
-  // up = right x forward
   const ux = ry * fz - rz * fy;
   const uy = rz * fx - rx * fz;
   const uz = rx * fy - ry * fx;
@@ -65,7 +61,6 @@ function screenToGround(M, clientX, clientY) {
 
   if (dy > -0.002) return { x: tx, z: tz };
 
-  // Iterative terrain intersection (matches vanilla Fle)
   let hitY = ty;
   let s = 0;
   for (let i = 0; i < 5; i++) {
@@ -184,14 +179,6 @@ export function init(M) {
       font-size: 11px;
       letter-spacing: 0.08em;
     }
-    .sp-tabs {
-      display: flex;
-      gap: 4px;
-      padding: 6px 9px;
-      background: #12160f;
-      border-bottom: 1px solid #333228;
-    }
-    .sp-tabs .sp-btn { flex: 1; }
     .sp-bd {
       padding: 8px 9px;
       display: flex;
@@ -297,43 +284,6 @@ export function init(M) {
       text-align: center;
       line-height: 1.4;
     }
-    .sp-kv {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 9px;
-      color: #cfc7b2;
-    }
-    .sp-kv > span:first-child { flex: 1; min-width: 0; }
-    .sp-kv .sp-sel { width: 128px; flex: none; }
-    .sp-num {
-      width: 58px;
-      flex: none;
-      background: #090b08;
-      color: #e6deca;
-      border: 1px solid #3b392e;
-      padding: 4px 5px;
-      font-size: 10px;
-      text-align: right;
-      outline: none;
-    }
-    .sp-num:focus { border-color: #c8a855; }
-    .sp-ro {
-      flex: none;
-      width: 42px;
-      text-align: right;
-      color: #8b8770;
-      font-size: 9px;
-    }
-    .sp-flat {
-      padding: 5px 6px;
-      font-size: 9px;
-      color: #8f8d7a;
-      line-height: 1.5;
-      background: #0b0e0a;
-      border: 1px solid #262a21;
-    }
-    .sp-flat b { color: #d8ba68; font-weight: normal; }
   `;
   document.head.appendChild(style);
 
@@ -345,7 +295,6 @@ export function init(M) {
   document.body.appendChild(panel);
 
   let open = false;
-  let tab = 'spawn';
   let placeMode = true;
   let teamIdx = 0;
   let armyKey = '';
@@ -355,69 +304,33 @@ export function init(M) {
   let form = 'line';
   let msg = '';
   let msgTimer = null;
-  let perfState = null;
-  let perfMsg = '';
-  let cleanMsg = '';
-  let liveTimer = null;
 
   function setMsg(t) {
     msg = t;
     clearTimeout(msgTimer);
-    if (tab === 'spawn') render();
+    render();
     msgTimer = setTimeout(() => {
       msg = '';
-      if (open && tab === 'spawn') render();
+      if (open) render();
     }, 1800);
   }
 
   function updateCursorClass() {
-    document.body.classList.toggle('smm-sp-placing', open && placeMode && tab === 'spawn');
+    document.body.classList.toggle('smm-sp-placing', open && placeMode);
   }
 
   function headerHtml() {
-    const tabs = [['spawn', '刷兵'], ['perf', '性能'], ['clean', '清理']]
-      .map(([k, l]) => `<button class="sp-btn ${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`)
-      .join('');
     return `
       <div class="sp-hd">
-        <span>SMM 菜单</span>
+        <span>刷兵菜单</span>
         <button class="sp-btn close" data-act="close">X</button>
-      </div>
-      <div class="sp-tabs">${tabs}</div>`;
+      </div>`;
   }
 
   function bindShell() {
     const c = panel.querySelector('[data-act="close"]');
     if (c) c.onclick = () => { open = false; render(); };
-    panel.querySelectorAll('[data-tab]').forEach(b => {
-      b.onclick = () => {
-        tab = b.dataset.tab;
-        if (tab !== 'perf') perfState = null;
-        perfMsg = '';
-        render();
-      };
-    });
   }
-
-  function stopLive() {
-    if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
-  }
-
-  function startLive() {
-    stopLive();
-    liveTimer = setInterval(() => {
-      if (!open) return;
-      if (tab === 'perf') {
-        const el = panel.querySelector('#sp-perf-live');
-        const api = window.__smmPerfAPI;
-        if (el && api) el.textContent = api.perfInfo();
-      } else if (tab === 'clean') {
-        refreshCleanupCounts();
-      }
-    }, 500);
-  }
-
-  // ---------------------------------------------------------------- spawn tab
 
   function getSideArmyKey(tIdx) {
     const ub = M.ub || [];
@@ -499,7 +412,11 @@ export function init(M) {
     setMsg(`已集结 ${n} 人`);
   }
 
-  function renderSpawn() {
+  function render() {
+    updateCursorClass();
+    panel.style.display = open ? 'flex' : 'none';
+    if (!open) { panel.innerHTML = ''; return; }
+
     ensureArmy();
     const armies = getArmiesList();
     const units = getFilteredUnits();
@@ -576,7 +493,7 @@ export function init(M) {
         <button class="sp-btn" data-act="rally">集结并治疗本方</button>
 
         <div class="sp-msg">${msg}</div>
-        <div class="sp-hint">左键点地面: 刷兵 &nbsp;|&nbsp; F10: 开关菜单</div>
+        <div class="sp-hint">左键点地面: 刷兵 &nbsp;|&nbsp; F10: 开关菜单 &nbsp;|&nbsp; F9: 性能与清理</div>
       </div>
     `;
     bindShell();
@@ -609,7 +526,6 @@ export function init(M) {
     panel.querySelectorAll('[data-team]').forEach(b => {
       b.onclick = () => {
         teamIdx = Number(b.dataset.team) || 0;
-        // Automatically switch army to the selected side's army
         const sKey = getSideArmyKey(teamIdx);
         if (sKey && M.wt && M.wt[sKey]) {
           armyKey = sKey;
@@ -641,220 +557,10 @@ export function init(M) {
     });
   }
 
-  // ---------------------------------------------------------------- perf tab
-
-  function renderPerf() {
-    const api = window.__smmPerfAPI;
-    if (!api) {
-      panel.innerHTML = headerHtml() + `<div class="sp-bd"><div class="sp-flat">性能模块未加载。</div></div>`;
-      bindShell();
-      return;
-    }
-    if (!perfState) perfState = api.currentState();
-    const st = perfState;
-
-    const rows = api.SETTINGS.map(s => {
-      const opts = s.opts.map(([v, l]) => `<option value="${v}" ${String(st[s.key]) === v ? 'selected' : ''}>${l}</option>`).join('');
-      return `<div class="sp-kv"><span>${s.label}</span><select class="sp-sel" data-pkey="${s.key}">${opts}</select></div>`;
-    }).join('');
-
-    const presets = Object.entries(api.PRESETS)
-      .map(([k, p]) => `<button class="sp-btn" data-preset="${k}" title="${p.hint}">${p.name}</button>`)
-      .join('');
-
-    const replayOn = st[api.REPLAY_KEY] === 'on';
-
-    panel.innerHTML = headerHtml() + `
-      <div class="sp-bd">
-        <div class="sp-flat">
-          <div id="sp-perf-gpu" style="word-break:break-all;">${api.gpuInfo()}</div>
-          <div id="sp-perf-live" style="margin-top:4px;">${api.perfInfo() || '—'}</div>
-        </div>
-        <div class="sp-lbl">一键预设</div>
-        <div class="sp-row">${presets}</div>
-        <button class="sp-btn" data-act="reset">恢复游戏默认</button>
-        <div class="sp-hint">预设与细项点“应用并重载”后生效（会回到主菜单）</div>
-        <div class="sp-div"></div>
-        <div class="sp-lbl">细项</div>
-        ${rows}
-        <div class="sp-kv">
-          <span>回放录制</span>
-          <select class="sp-sel" id="sp-replay">
-            <option value="off" ${!replayOn ? 'selected' : ''}>开</option>
-            <option value="on" ${replayOn ? 'selected' : ''}>关（省一点 CPU）</option>
-          </select>
-        </div>
-        <button class="sp-btn" data-act="apply">应用并重载</button>
-        <div class="sp-msg">${perfMsg}</div>
-        <div class="sp-hint">画质/渲染比例/阴影/天气/景深/血腥均为游戏自带设置；单位贴图与战斗规则不变</div>
-      </div>
-    `;
-    bindShell();
-
-    panel.querySelectorAll('[data-pkey]').forEach(sel => {
-      sel.onchange = () => {
-        perfState[sel.dataset.pkey] = sel.value;
-        perfMsg = '';
-      };
-    });
-
-    const rsel = panel.querySelector('#sp-replay');
-    if (rsel) {
-      rsel.onchange = () => {
-        const v = rsel.value === 'on' ? 'on' : 'off';
-        perfState[api.REPLAY_KEY] = v;
-        api.setKey(api.REPLAY_KEY, v);
-        window.__smmPerf = window.__smmPerf || {};
-        window.__smmPerf.noreplay = v === 'on';
-        perfMsg = v === 'on' ? '回放录制：已关闭（立即生效）' : '回放录制：已开启（立即生效）';
-        render();
-      };
-    }
-
-    panel.querySelectorAll('[data-preset]').forEach(b => {
-      b.onclick = () => {
-        const p = api.PRESETS[b.dataset.preset];
-        if (!p) return;
-        api.applyState(p.values, p.noreplay);
-        location.reload();
-      };
-    });
-
-    const resetBtn = panel.querySelector('[data-act="reset"]');
-    if (resetBtn) {
-      resetBtn.onclick = () => {
-        api.resetAll();
-        location.reload();
-      };
-    }
-
-    const applyBtn = panel.querySelector('[data-act="apply"]');
-    if (applyBtn) {
-      applyBtn.onclick = () => {
-        api.applyState(perfState, perfState[api.REPLAY_KEY] === 'on');
-        location.reload();
-      };
-    }
-  }
-
-  // ---------------------------------------------------------------- cleanup tab
-
-  function refreshCleanupCounts() {
-    const api = window.__smmCleanupAPI;
-    if (!api) return;
-    let c;
-    try { c = api.counts(); } catch (_) { return; }
-    for (const it of api.ITEMS) {
-      const el = panel.querySelector('#sp-cl-c-' + it.id);
-      if (!el) continue;
-      if (it.id === 'blood') {
-        el.textContent = c.blood === 'big' ? '大图' : (c.blood === 'one' ? '单缓冲' : '标准');
-      } else {
-        el.textContent = String(c[it.id] != null ? c[it.id] : 0);
-      }
-    }
-  }
-
-  function renderClean() {
-    const api = window.__smmCleanupAPI;
-    if (!api) {
-      panel.innerHTML = headerHtml() + `<div class="sp-bd"><div class="sp-flat">清理模块未加载。</div></div>`;
-      bindShell();
-      return;
-    }
-    let cfg = {};
-    try { cfg = api.cfg(); } catch (_) {}
-
-    const rows = api.ITEMS.map(it => {
-      if (it.id === 'blood') {
-        return `<div class="sp-kv" style="margin-top:2px;">
-          <span>${it.label}</span>
-          <span class="sp-ro" id="sp-cl-c-blood">—</span>
-          <button class="sp-btn" style="flex:none;width:78px" data-clear="blood">一键清除</button>
-        </div>`;
-      }
-      return `<div class="sp-kv">
-        <span>${it.label}</span>
-        <span class="sp-ro" id="sp-cl-c-${it.id}">…</span>
-        <input class="sp-num" type="number" min="0" max="9999" step="1" value="${Number(cfg[it.id]) || 0}" data-cid="${it.id}" title="秒（0 = 不自动消失）" />
-        <button class="sp-btn" style="flex:none;width:62px" data-clear="${it.id}">清除</button>
-      </div>`;
-    }).join('');
-
-    panel.innerHTML = headerHtml() + `
-      <div class="sp-bd">
-        <div class="sp-flat">
-          自动消失时间（秒，<b>0 = 不自动</b>，改完立即生效，无需重载）。<br>
-          游戏会复活/召唤的尸体（僵尸、吸血鬼、死灵目标）始终保留，不影响玩法。
-        </div>
-        ${rows}
-        <div class="sp-div"></div>
-        <div class="sp-row">
-          <button class="sp-btn" data-act="clreset">关闭所有自动清理</button>
-        </div>
-        <div class="sp-msg" id="sp-cl-msg">${cleanMsg}</div>
-        <div class="sp-hint">“清除”立即移除地图上对应对象；“地面血迹”一键还原地表</div>
-      </div>
-    `;
-    bindShell();
-    refreshCleanupCounts();
-
-    panel.querySelectorAll('[data-cid]').forEach(inp => {
-      inp.onchange = () => {
-        const id = inp.dataset.cid;
-        let v = parseInt(inp.value, 10);
-        if (!Number.isFinite(v) || v < 0) v = 0;
-        if (v > 9999) v = 9999;
-        inp.value = v;
-        try { api.setCfg({ [id]: v }); } catch (_) {}
-        const it = api.ITEMS.find(x => x.id === id);
-        cleanMsg = `已保存：${it ? it.label : id} = ${v > 0 ? v + ' 秒' : '不自动'}`;
-        const m = panel.querySelector('#sp-cl-msg');
-        if (m) m.textContent = cleanMsg;
-      };
-    });
-
-    panel.querySelectorAll('[data-clear]').forEach(btn => {
-      btn.onclick = () => {
-        const id = btn.dataset.clear;
-        let n = 0;
-        try { n = api.clear(id); } catch (_) {}
-        const it = api.ITEMS.find(x => x.id === id);
-        const label = it ? it.label : id;
-        if (id === 'blood') cleanMsg = n > 0 ? '已清除地面血迹' : '无法清除地面血迹（本图不支持还原）';
-        else cleanMsg = `已清除 ${n} 个${label}`;
-        renderClean();
-      };
-    });
-
-    const resetBtn = panel.querySelector('[data-act="clreset"]');
-    if (resetBtn) {
-      resetBtn.onclick = () => {
-        try { api.resetCfg(); } catch (_) {}
-        cleanMsg = '已关闭所有自动清理';
-        renderClean();
-      };
-    }
-  }
-
-  // ---------------------------------------------------------------- shell
-
-  function render() {
-    updateCursorClass();
-    panel.style.display = open ? 'flex' : 'none';
-    stopLive();
-    if (!open) return;
-
-    if (tab === 'spawn') renderSpawn();
-    else if (tab === 'perf') renderPerf();
-    else renderClean();
-    startLive();
-  }
-
-  // Click-to-spawn directly on the battlefield ground under cursor (spawn tab only)
+  // Click-to-spawn directly on the battlefield ground under cursor
   window.addEventListener('pointerdown', e => {
-    if (!open || tab !== 'spawn' || !placeMode || e.button !== 0) return;
-    if (e.target && e.target.closest && e.target.closest('#smm-sp, #hudb, #hudtop, #hudtr, #minimap, #nap-hud-root')) return;
+    if (!open || !placeMode || e.button !== 0) return;
+    if (e.target && e.target.closest && e.target.closest('#smm-sp, #smm-tb, #hudb, #hudtop, #hudtr, #minimap, #nap-hud-root')) return;
     if (!M.bX || (M.bX.phase !== 'fight' && M.bX.phase !== 'deploy')) return;
     const hit = screenToGround(M, e.clientX, e.clientY);
     if (!hit) return;
@@ -871,32 +577,50 @@ export function init(M) {
       e.preventDefault();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
       open = !open;
-      render();
-    } else if (open && e.code === 'Escape') {
+      if (open) {
+        const t = window.__smmToolboxAPI;
+        if (t && typeof t.close === 'function') t.close();
+        render();
+      } else {
+        render();
+      }
+      return true;
+    }
+    if (open && e.code === 'Escape') {
       e.preventDefault();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
       open = false;
       render();
-    } else if (open && tab === 'spawn' && !typing && e.code === 'KeyB') {
+      return true;
+    }
+    if (open && !typing && e.code === 'KeyB') {
       e.preventDefault();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
       spawnAtCamera();
+      return true;
     }
+    return false;
   }
   // The game installs window keydown capture listeners that swallow many keys (F10, Escape,
   // Space, letters...) before a late mod listener can see them. The patched index.html puts an
   // early capture listener in <head> that forwards to this hook, so the menu gets the first look.
-  if (window.__smmKeyHook) window.__smmEarlyKey = onMenuKey;
-  else window.addEventListener('keydown', onMenuKey);
+  // Chain onto any previous hook so F9 (toolbox) and F10 (this menu) both keep working.
+  if (window.__smmKeyHook) {
+    const prev = window.__smmEarlyKey;
+    window.__smmEarlyKey = function (e) {
+      if (onMenuKey(e)) return;
+      if (typeof prev === 'function') prev(e);
+    };
+  } else {
+    window.addEventListener('keydown', onMenuKey);
+  }
 
   // API for tests / other mods
   window.__smmMenu = {
     open() { open = true; render(); },
     close() { open = false; render(); },
-    setTab(t) { tab = t; if (t !== 'perf') perfState = null; if (open) render(); },
     isOpen() { return open; },
-    get tab() { return tab; },
   };
 
-  console.log('[SMM-SpawnMenu] Ready (F10 / Alt+S unified menu).');
+  console.log('[SMM-SpawnMenu] Ready (F10 / Alt+S spawn menu).');
 }
